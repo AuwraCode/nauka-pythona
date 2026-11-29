@@ -1,0 +1,8 @@
+# Postęp, klucz API wklejony w Ustawieniach i kopie zapasowe — zawsze lokalnie, nigdy w repo
+data/
+# Lokalna kopia Monaco — pobierana przez `make vendor`
+app/static/vendor/
+# Klucze API w plikach środowiska — repo jest publiczne, więc chronimy je także u osób,
+# które nie mają globalnego .gitignore
+.envrc
+.env*

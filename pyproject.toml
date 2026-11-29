@@ -1,0 +1,25 @@
+[project]
+name = "nauka-pythona"
+version = "0.1.0"
+description = "Lokalna aplikacja do nauki Pythona w stylu boot.dev"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "anthropic>=2.14.0",
+    "fastapi>=0.165.0",
+    "markdown-it-py>=4.3.0",
+    "pytest>=9.2.0",
+    "uvicorn>=0.55.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Projekt nie jest pakietem — bez tego `import app` w testach nie zadziała.
+pythonpath = ["."]
+# Domyślne wpisy pytesta + course/ (lekcje mają własne test_solution.py) i data/.
+norecursedirs = [".*", "build", "dist", "*.egg", "venv", "node_modules", "course", "data"]
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.16.2",
+]

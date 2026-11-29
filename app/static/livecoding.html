@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Livecoding — Nauka Pythona</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" title="Wszystkie lekcje"><span class="brand-mark" aria-hidden="true"></span>Nauka Pythona</a>
+    <nav class="crumbs" aria-label="Livecoding">
+      <span class="module-name">Livecoding</span><span id="task-sep" class="sep" hidden>/</span>
+      <h1 id="title"></h1>
+    </nav>
+    <span id="timer" class="timer" hidden>30:00</span>
+  </header>
+
+  <main id="intro" class="briefing">
+    <h1>Symulacja rozmowy rekrutacyjnej</h1>
+    <p class="lead">Losowe zadanie z modułu 10 — najpierw takie, którego jeszcze nie zaliczono. Masz 30 minut,
+      bez podpowiedzi i bez rozwiązania.</p>
+    <ul class="rules">
+      <li class="public"><strong>Testy przykładowe</strong> uruchamiasz w trakcie (⌘↵) — to przykłady z treści zadania.</li>
+      <li class="hidden-tests"><strong>Testy ukryte</strong> sprawdzi dopiero „Zatwierdź” albo koniec czasu.</li>
+      <li>Zegar rusza po kliknięciu „Rozpocznij”. Odświeżenie strony w trakcie przerywa próbę.</li>
+    </ul>
+    <div class="start-row">
+      <button id="start" type="button" class="primary big" disabled>Rozpocznij</button>
+      <span id="start-status" class="muted"></span>
+    </div>
+    <section class="history-section" aria-labelledby="history-title">
+      <h2 id="history-title">Historia prób</h2>
+      <div id="history"><p class="empty">Ładowanie…</p></div>
+    </section>
+  </main>
+
+  <div id="session" class="split" hidden>
+    <section class="pane-theory">
+      <article id="theory" class="theory"></article>
+    </section>
+    <section class="pane-code">
+      <div id="editor" class="editor"></div>
+      <div class="toolbar">
+        <button id="sample" type="button" hidden><span class="label">Uruchom testy przykładowe</span><kbd>⌘↵</kbd></button>
+        <button id="submit" type="button" class="primary">Zatwierdź</button>
+        <span id="status" class="save-status"></span>
+        <a id="again" class="button" href="livecoding.html" hidden>Wróć do Livecodingu</a>
+      </div>
+      <div id="results" class="results">
+        <p class="muted">Pisz rozwiązanie w edytorze. Testy przykładowe: ⌘↵. Gdy skończysz — „Zatwierdź”.</p>
+      </div>
+    </section>
+  </div>
+  <script src="common.js"></script>
+  <script src="livecoding.js"></script>
+</body>
+</html>

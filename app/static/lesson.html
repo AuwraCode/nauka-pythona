@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lekcja — Nauka Pythona</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="workspace">
+  <header class="topbar">
+    <a class="brand" href="/" title="Wszystkie lekcje"><span class="brand-mark" aria-hidden="true"></span>Nauka Pythona</a>
+    <nav class="crumbs" aria-label="Lekcja">
+      <span id="module-title" class="module-name"></span><span class="sep">/</span>
+      <h1 id="title">Ładowanie…</h1>
+    </nav>
+    <span id="badge" class="badge" hidden>Zaliczona</span>
+    <a id="next" class="button accent" hidden>Następna lekcja</a>
+    <a class="nav-link" href="settings.html">Ustawienia</a>
+  </header>
+  <div class="split">
+    <section class="pane-theory">
+      <article id="theory" class="theory"></article>
+      <section id="hints" class="aside" hidden>
+        <h2>Podpowiedzi</h2>
+        <div id="hints-list"></div>
+        <button id="hint-btn" type="button"></button>
+      </section>
+      <section id="solution" class="aside" hidden>
+        <h2>Rozwiązanie wzorcowe</h2>
+        <div class="actions">
+          <button id="solution-btn" type="button">Pokaż rozwiązanie wzorcowe</button>
+          <button id="diff-btn" type="button">Porównaj z moim kodem</button>
+        </div>
+        <pre id="solution-code" class="solution-code" hidden></pre>
+      </section>
+    </section>
+    <section class="pane-code">
+      <div id="editor" class="editor"></div>
+      <div class="toolbar">
+        <button id="run" type="button" class="primary" disabled><span class="label">Uruchom testy</span><kbd>⌘↵</kbd></button>
+        <button id="reset" type="button" disabled>Przywróć kod startowy</button>
+        <span id="save-status" class="save-status"></span>
+      </div>
+      <div id="results" class="results">
+        <p class="muted">Napisz rozwiązanie i uruchom testy (⌘↵). Kod zapisuje się automatycznie.</p>
+      </div>
+    </section>
+  </div>
+  <div id="diff-overlay" class="overlay" hidden>
+    <div class="overlay-bar">
+      <div class="side">Twój kod <span class="hint-text">(z edytora)</span></div>
+      <div class="side">Rozwiązanie wzorcowe <button id="diff-close" type="button">Zamknij <kbd>Esc</kbd></button></div>
+    </div>
+    <div id="diff-editor" class="diff-editor"></div>
+  </div>
+  <script src="common.js"></script>
+  <script src="lesson.js"></script>
+</body>
+</html>

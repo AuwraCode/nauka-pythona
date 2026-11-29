@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ustawienia — Nauka Pythona</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" title="Wszystkie lekcje"><span class="brand-mark" aria-hidden="true"></span>Nauka Pythona</a>
+    <nav class="crumbs" aria-label="Ustawienia"><h1>Ustawienia</h1></nav>
+  </header>
+
+  <main class="briefing">
+    <section class="settings-section" aria-labelledby="key-title">
+      <h2 id="key-title">Klucz Anthropic API</h2>
+      <p class="lead">Potrzebny tylko do przycisku „Wyjaśnij mój błąd” w lekcjach. Cała reszta aplikacji
+        działa bez niego.</p>
+      <p id="key-status" class="key-status">Ładowanie…</p>
+      <form id="key-form" class="key-form" autocomplete="off">
+        <label for="key-input">Wklej klucz</label>
+        <div class="key-row">
+          <input id="key-input" type="password" placeholder="sk-ant-…" spellcheck="false" autocomplete="off">
+          <button type="submit" class="primary">Zapisz</button>
+        </div>
+      </form>
+      <div class="actions">
+        <button id="key-check" type="button" disabled>Sprawdź klucz</button>
+        <button id="key-delete" type="button" hidden>Usuń zapisany klucz</button>
+      </div>
+      <p id="key-message" class="key-message" role="status"></p>
+      <ul class="facts">
+        <li>Klucz utworzysz na <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a>
+          (API Keys). Każde wyjaśnienie kosztuje zwykle kilka centów; model: <code id="model">…</code>.</li>
+        <li>Klucz zostaje na tym komputerze, w pliku <code>data/anthropic_api_key</code> — poza repozytorium,
+          więc nie trafi na GitHuba. Pełnego klucza strona już nie wyświetla.</li>
+        <li>„Sprawdź klucz” nic nie kosztuje — pyta tylko, czy model jest dostępny.</li>
+      </ul>
+    </section>
+
+    <section class="settings-section" aria-labelledby="updates-title">
+      <h2 id="updates-title">Aktualizacje kursu</h2>
+      <p class="lead">Nowe lekcje i poprawki pobierzesz z GitHuba jednym kliknięciem. Twój postęp i klucz
+        zostają bez zmian.</p>
+      <div class="actions">
+        <button id="updates-check" type="button">Sprawdź aktualizacje</button>
+        <button id="updates-apply" type="button" class="primary" hidden>Pobierz aktualizację</button>
+      </div>
+      <div id="updates-result" class="updates-result" role="status"></div>
+    </section>
+  </main>
+  <script src="common.js"></script>
+  <script src="settings.js"></script>
+</body>
+</html>
