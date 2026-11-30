@@ -9,14 +9,15 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="/" title="Wszystkie lekcje"><span class="brand-mark" aria-hidden="true"></span>Nauka Pythona</a>
-    <nav class="crumbs" aria-label="Ustawienia"><h1>Ustawienia</h1></nav>
+    <a class="brand" href="/" title="Menu główne"><span class="brand-mark" aria-hidden="true"></span>Nauka Pythona</a>
+    <nav class="tabs" aria-label="Sekcje aplikacji"></nav>
   </header>
 
   <main class="briefing">
+    <h1 class="page-title">Ustawienia</h1>
     <section class="settings-section" aria-labelledby="key-title">
       <h2 id="key-title">Klucz Anthropic API</h2>
-      <p class="lead">Potrzebny tylko do przycisku „Wyjaśnij mój błąd” w lekcjach. Cała reszta aplikacji
+      <p class="lead">Potrzebny do przycisku „Wyjaśnij mój błąd” i do zadań od AI. Cała reszta aplikacji
         działa bez niego.</p>
       <p id="key-status" class="key-status">Ładowanie…</p>
       <form id="key-form" class="key-form" autocomplete="off">
@@ -33,7 +34,8 @@
       <p id="key-message" class="key-message" role="status"></p>
       <ul class="facts">
         <li>Klucz utworzysz na <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a>
-          (API Keys). Każde wyjaśnienie kosztuje zwykle kilka centów; model: <code id="model">…</code>.</li>
+          (API Keys). Wyjaśnienie błędu kosztuje zwykle kilka centów, ułożenie zadania od AI — kilkadziesiąt;
+          model: <code id="model">…</code>.</li>
         <li>Klucz zostaje na tym komputerze, w pliku <code>data/anthropic_api_key</code> — poza repozytorium,
           więc nie trafi na GitHuba. Pełnego klucza strona już nie wyświetla.</li>
         <li>„Sprawdź klucz” nic nie kosztuje — pyta tylko, czy model jest dostępny.</li>

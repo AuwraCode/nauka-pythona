@@ -10,27 +10,75 @@
 <body>
   <header class="topbar">
     <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span>Nauka Pythona</a>
-    <span class="spacer"></span>
-    <a class="nav-link" href="settings.html">Ustawienia</a>
-    <a id="livecoding" class="button" href="livecoding.html">Livecoding</a>
+    <nav class="tabs" aria-label="Sekcje aplikacji"></nav>
   </header>
 
-  <main class="home">
-    <section class="hero" aria-labelledby="progress-title">
-      <h1 id="progress-title">Ładowanie…</h1>
-      <div id="course-strip" class="course-strip" aria-hidden="true"></div>
-      <p id="streak" class="streak"></p>
-      <div id="next-up" class="next-up" hidden>
-        <div class="text">
-          <span class="label">Następna lekcja</span>
-          <strong id="next-title"></strong>
-          <span id="next-module" class="module-name"></span>
-        </div>
-        <a id="next-link" class="button primary big">Otwórz lekcję</a>
+  <main class="dashboard">
+    <section class="dash-hero" aria-labelledby="streak-title">
+      <div class="streak-block">
+        <h1 id="streak-title" class="streak-title">Ładowanie…</h1>
+        <p id="streak-note" class="streak-note"></p>
+        <p id="streak-best" class="streak-best"></p>
       </div>
+      <figure class="activity">
+        <div class="heatmap-scroll">
+          <div id="heatmap" class="heatmap" role="img"></div>
+        </div>
+        <figcaption class="activity-caption">
+          <span id="activity-summary"></span>
+          <span class="legend" aria-hidden="true">mniej <i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> więcej</span>
+        </figcaption>
+      </figure>
     </section>
 
-    <section id="modules" class="syllabus" aria-label="Moduły kursu"></section>
+    <div id="next-up" class="next-up" hidden>
+      <img id="next-icon" class="next-icon" alt="" hidden>
+      <div class="text">
+        <span class="label">Następna lekcja</span>
+        <strong id="next-title"></strong>
+        <span id="next-module" class="module-name"></span>
+      </div>
+      <a id="next-link" class="button primary big">Otwórz lekcję</a>
+    </div>
+
+    <section class="menu" aria-label="Sekcje">
+      <article class="menu-cell">
+        <h2>Kurs</h2>
+        <p class="big-stat"><strong id="course-count">–</strong> <span id="course-total"></span></p>
+        <div class="bar" aria-hidden="true"><span id="course-bar"></span></div>
+        <p id="course-detail" class="menu-detail"></p>
+        <a class="button" href="course.html">Otwórz kurs</a>
+      </article>
+      <article class="menu-cell">
+        <h2>Problemy</h2>
+        <p class="big-stat"><strong id="problems-count">–</strong> <span id="problems-total"></span></p>
+        <ul id="problem-levels" class="levels"></ul>
+        <a class="button" href="problems.html">Rozwiązuj problemy</a>
+      </article>
+      <article class="menu-cell">
+        <h2>Zadania od AI</h2>
+        <p id="ai-known" class="menu-lead"></p>
+        <p id="ai-stats" class="menu-detail"></p>
+        <a id="ai-link" class="button accent" href="ai.html">Ułóż zadanie od AI</a>
+      </article>
+      <article class="menu-cell">
+        <h2>Livecoding</h2>
+        <p class="big-stat"><strong id="lc-count">–</strong> <span id="lc-total"></span></p>
+        <p id="lc-detail" class="menu-detail"></p>
+        <a id="lc-link" class="button" href="livecoding.html">Rozpocznij próbę</a>
+      </article>
+    </section>
+
+    <div class="dash-lower">
+      <section aria-labelledby="modules-title">
+        <h2 id="modules-title" class="section-title">Postęp w modułach</h2>
+        <ol id="module-progress" class="module-progress"></ol>
+      </section>
+      <section aria-labelledby="recent-title">
+        <h2 id="recent-title" class="section-title">Ostatnio zaliczone</h2>
+        <ol id="recent" class="recent"></ol>
+      </section>
+    </div>
   </main>
   <script src="common.js"></script>
   <script src="index.js"></script>

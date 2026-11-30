@@ -1,7 +1,17 @@
 "use strict";
 
-const lessonId = new URLSearchParams(location.search).get("id") || "";
-const basePath = lessonApiPath(lessonId);
+// Ta sama strona obsługuje lekcje (?id=), problemy (?problem=) i zadania od AI (?ai=).
+const params = new URLSearchParams(location.search);
+const basePath = params.has("problem")
+  ? `/api/problems/${encodeURIComponent(params.get("problem"))}`
+  : params.has("ai")
+    ? `/api/ai/tasks/${encodeURIComponent(params.get("ai"))}`
+    : lessonApiPath(params.get("id") || "");
+const KIND_TEXTS = {
+  lesson: { badge: "Zaliczona", done: "Lekcja zaliczona" },
+  problem: { badge: "Rozwiązany", done: "Problem rozwiązany" },
+  ai: { badge: "Zaliczone", done: "Zadanie zaliczone" },
+};
 const RUN_LABEL = "Uruchom testy";
 const SAVE_DELAY_MS = 800;
 
@@ -16,11 +26,23 @@ function showCompleted(completed) {
   $("#badge").hidden = !completed;
   $("#solution").hidden = !completed; // rozwiązanie i porównanie istnieją dopiero po zaliczeniu
   const next = $("#next");
-  if (lesson.next_lesson) {
-    next.href = `lesson.html?id=${encodeURIComponent(lesson.next_lesson.id)}`;
-    next.title = lesson.next_lesson.title;
+  if (lesson.next) {
+    next.href = lesson.next.href;
+    next.title = lesson.next.title;
+    next.textContent = lesson.next.label;
   }
-  next.hidden = !(completed && lesson.next_lesson);
+  next.hidden = !(completed && lesson.next);
+}
+
+// Nad treścią problemu albo zadania od AI: tematy (i skąd się wzięło zadanie od AI).
+function renderMeta() {
+  const meta = $("#exercise-meta");
+  const tags = lesson.tags || lesson.topics || [];
+  for (const tag of tags) meta.append(el("span", "tag", tag));
+  if (lesson.kind === "ai") {
+    meta.append(el("span", "ai-origin", "Zadanie ułożył Claude. Aplikacja sprawdziła, że rozwiązanie wzorcowe przechodzi testy."));
+  }
+  meta.hidden = !meta.childElementCount;
 }
 
 // --- autozapis wersji roboczej ---
@@ -205,9 +227,10 @@ async function runTests() {
     renderResults(results, result, { onLine: (line) => revealLine(editor, line) });
     if (result.status !== "passed") addExplainButton(results);
     if (result.newly_completed) {
-      const message = lesson.next_lesson
-        ? "Lekcja zaliczona. Rozwiązanie wzorcowe czeka po lewej, a „Następna lekcja” — na górze."
-        : "Lekcja zaliczona. Rozwiązanie wzorcowe czeka po lewej.";
+      const done = KIND_TEXTS[lesson.kind].done;
+      const message = lesson.next
+        ? `${done}. Rozwiązanie wzorcowe czeka po lewej, a „${lesson.next.label}” — na górze.`
+        : `${done}. Rozwiązanie wzorcowe czeka po lewej.`;
       results.prepend(el("p", "congrats", message));
     }
     showCompleted(result.completed);
@@ -228,7 +251,12 @@ async function init() {
   }
   document.title = `${lesson.title} — Nauka Pythona`;
   $("#title").textContent = lesson.title;
-  $("#module-title").textContent = lesson.module_title.replace(/^\d+\s*[—–-]\s*/, "");
+  const section = $("#section");
+  section.textContent = lesson.section.title.replace(/^\d+\s*[—–-]\s*/, "");
+  section.href = lesson.section.href;
+  if (lesson.difficulty) $("#difficulty-slot").replaceWith(difficultyLabel(lesson.difficulty, lesson.difficulty_label));
+  $("#badge").textContent = KIND_TEXTS[lesson.kind].badge;
+  renderMeta();
   const theory = $("#theory");
   theory.innerHTML = lesson.theory_html; // HTML z serwera: Markdown z wyłączonym surowym HTML
   markTask(theory);

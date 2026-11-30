@@ -7,7 +7,7 @@ Cyfrę kontrolną policz pętlą `for i in range(10)`, sumując `int(pesel[i]) *
 ## Podpowiedź 2
 
 Zakodowany miesiąc to `int(pesel[2:4])`. Sprawdzaj kolejne dodatki 80, 0, 20, 40, 60: jeśli
-`zakodowany - dodatek` mieści się w 1–12, znalazłeś stulecie (odpowiednio 1800, 1900, 2000, 2100,
+`zakodowany - dodatek` mieści się w 1–12, to jest właściwe stulecie (odpowiednio 1800, 1900, 2000, 2100,
 2200), a rok to stulecie + `int(pesel[0:2])`. Jeśli żaden dodatek nie pasuje, numer jest niepoprawny.
 
 ## Podpowiedź 3

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Zadania rekrutacyjne: stoper Livecodingu -->
+  <circle stroke="#6aa8e0" cx="12" cy="13.5" r="7.5"/>
+  <path stroke="#6aa8e0" d="M9.5 3 H14.5 M12 3 V6 M18.3 6.9 L19.7 5.5"/>
+  <path fill="#ffd43b" stroke="none" d="M12 13.5 V8.5 A5 5 0 0 1 16.33 11 Z"/>
+</svg>

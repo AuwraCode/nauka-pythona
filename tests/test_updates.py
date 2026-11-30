@@ -49,7 +49,14 @@ def repos(tmp_path: Path) -> tuple[Path, Path]:
 
 def test_up_to_date(repos):
     _author, friend = repos
-    assert updates.check(friend) == {"behind": 0, "commits": [], "files": [], "new_lessons": 0, "needs_restart": False}
+    assert updates.check(friend) == {
+        "behind": 0,
+        "commits": [],
+        "files": [],
+        "new_lessons": 0,
+        "new_problems": 0,
+        "needs_restart": False,
+    }
 
 
 def test_new_lesson_is_detected_and_pulled_without_restart(repos):
@@ -65,6 +72,14 @@ def test_new_lesson_is_detected_and_pulled_without_restart(repos):
     assert (friend / "course/02-struktury-danych/01-listy/lesson.md").is_file()
     assert updates.check(friend)["behind"] == 0
     assert updates.apply(friend)["updated"] is False  # drugi raz nie ma czego pobierać
+
+
+def test_new_problems_are_counted(repos):
+    author, friend = repos
+    commit_file(author, "problems/01-schody/problem.md", "# Schody\n", "Nowy problem")
+    commit_file(author, "problems/01-schody/solution.py", "x = 1\n", "Rozwiązanie")
+    data = updates.check(friend)
+    assert (data["behind"], data["new_lessons"], data["new_problems"], data["needs_restart"]) == (2, 0, 1, False)
 
 
 @pytest.mark.parametrize(

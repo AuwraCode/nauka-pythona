@@ -36,7 +36,8 @@ empty = []            # pusta lista
 for number in numbers:
     print(number)
 
-for index, number in enumerate(numbers):   # numer elementu i wartość naraz
+# numer elementu i wartość naraz
+for index, number in enumerate(numbers):
     print(index, number)
 ```
 
@@ -69,7 +70,7 @@ Czasem trzeba patrzeć na dwa sąsiednie elementy naraz. Wtedy przydaje się ind
 ```python
 values = [3, 5, 4, 6, 8]
 increases = 0
-for i in range(1, len(values)):      # od 1, bo element 0 nie ma poprzednika
+for i in range(1, len(values)):  # od 1, bo element 0 nie ma poprzednika
     if values[i] > values[i - 1]:
         increases += 1
 # increases == 3 (5 > 3, 6 > 4, 8 > 6)
@@ -128,8 +129,8 @@ for i in range(1, 5 + 1):  # ✅ 1, 2, 3, 4, 5
 ```python
 n = 10
 while n > 0:
-    print(n)        # ❌ n się nie zmienia — pętla kręci się w nieskończoność
-    n -= 1          # ✅ każdy obrót zbliża do końca
+    print(n)   # ❌ n się nie zmienia — pętla kręci się w nieskończoność
+    n -= 1     # ✅ każdy obrót zbliża do końca
 ```
 
 **`return` wewnątrz pętli** — funkcja kończy się już w pierwszym obrocie:

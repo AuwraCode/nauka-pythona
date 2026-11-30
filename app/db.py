@@ -1,8 +1,13 @@
-"""Postęp nauki w SQLite: zaliczone lekcje, podpowiedzi, wersje robocze kodu,
-dni aktywności (streak) i historia prób Livecodingu."""
+"""Postęp nauki w SQLite: zaliczenia, podpowiedzi, wersje robocze kodu, dni aktywności
+(streak i mapa aktywności), historia prób Livecodingu i zadania ułożone przez Claude.
+
+Lekcje, problemy i zadania od AI dzielą tabele postępu i wersji roboczych. Klucze się nie mieszają:
+lekcja to ``modul/lekcja``, problem ``problem:<slug>``, zadanie od AI ``ai:<id>``.
+"""
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -12,12 +17,13 @@ from pathlib import Path
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS lesson_progress (
-    lesson_id    TEXT PRIMARY KEY,           -- np. 'podstawy/zmienne'
+    lesson_id    TEXT PRIMARY KEY,           -- 'podstawy/zmienne', 'problem:schody', 'ai:3'
     hints_used   INTEGER NOT NULL DEFAULT 0,
     completed_at TEXT                        -- ISO 8601 (czas lokalny), NULL = niezaliczona
 );
 CREATE TABLE IF NOT EXISTS activity_days (
-    day TEXT PRIMARY KEY                     -- 'YYYY-MM-DD' (czas lokalny)
+    day  TEXT PRIMARY KEY,                   -- 'YYYY-MM-DD' (czas lokalny)
+    runs INTEGER NOT NULL DEFAULT 0          -- uruchomienia testów tego dnia (mapa aktywności)
 );
 CREATE TABLE IF NOT EXISTS lesson_drafts (
     lesson_id  TEXT PRIMARY KEY,
@@ -36,11 +42,71 @@ CREATE TABLE IF NOT EXISTS livecoding_attempts (
     tests_total  INTEGER NOT NULL DEFAULT 0,
     sample_runs  INTEGER NOT NULL DEFAULT 0  -- ile razy uruchomiono testy przykładowe
 );
+CREATE TABLE IF NOT EXISTS ai_tasks (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at    TEXT NOT NULL,             -- ISO 8601 (czas lokalny)
+    difficulty    TEXT NOT NULL,             -- easy | medium | hard
+    title         TEXT NOT NULL,
+    statement     TEXT NOT NULL,             -- treść zadania (Markdown)
+    starter_code  TEXT NOT NULL,
+    test_code     TEXT NOT NULL,             -- test_solution.py
+    solution_code TEXT NOT NULL,             -- pokazywane dopiero po zaliczeniu
+    hints         TEXT NOT NULL,             -- JSON: lista podpowiedzi (Markdown)
+    topics        TEXT NOT NULL,             -- JSON: ćwiczone pojęcia
+    model         TEXT NOT NULL
+);
 """
 
 ATTEMPT_COLUMNS = (
     "id, lesson_id, started_at, finished_at, duration_s, time_up, passed, tests_passed, tests_total, sample_runs"
 )
+
+
+@dataclass(frozen=True)
+class AiTask:
+    id: int
+    created_at: datetime
+    difficulty: str
+    title: str
+    statement: str
+    starter_code: str
+    test_code: str
+    solution_code: str
+    hints: list[str]
+    topics: list[str]
+    model: str
+
+    @property
+    def key(self) -> str:
+        return f"ai:{self.id}"
+
+    @classmethod
+    def from_row(cls, row: tuple) -> AiTask:
+        return cls(
+            id=row[0],
+            created_at=datetime.fromisoformat(row[1]),
+            difficulty=row[2],
+            title=row[3],
+            statement=row[4],
+            starter_code=row[5],
+            test_code=row[6],
+            solution_code=row[7],
+            hints=json.loads(row[8]),
+            topics=json.loads(row[9]),
+            model=row[10],
+        )
+
+
+AI_TASK_COLUMNS = (
+    "id, created_at, difficulty, title, statement, starter_code, test_code, solution_code, hints, topics, model"
+)
+
+
+@dataclass(frozen=True)
+class LivecodingSummary:
+    attempts: int  # zakończone próby
+    passed: int
+    best_s: int | None  # najkrótszy czas zaliczonej próby
 
 
 @dataclass(frozen=True)
@@ -88,6 +154,7 @@ class ProgressDB:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as conn:
             conn.executescript(SCHEMA)
+            _migrate(conn)
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
@@ -150,14 +217,32 @@ class ProgressDB:
             )
         return before is None or before[0] is None
 
-    def record_activity(self, day: date) -> None:
+    def completions(self) -> list[tuple[str, datetime]]:
+        """(klucz, kiedy) wszystkich zaliczeń, od najnowszego."""
         with self._connect() as conn:
-            conn.execute("INSERT OR IGNORE INTO activity_days (day) VALUES (?)", (day.isoformat(),))
+            rows = conn.execute(
+                "SELECT lesson_id, completed_at FROM lesson_progress WHERE completed_at IS NOT NULL"
+                " ORDER BY completed_at DESC, lesson_id"
+            ).fetchall()
+        return [(row[0], datetime.fromisoformat(row[1])) for row in rows]
+
+    def record_activity(self, day: date) -> None:
+        """Dzień aktywności (streak) i +1 do liczby uruchomień testów tego dnia."""
+        with self._connect() as conn:
+            conn.execute(
+                "INSERT INTO activity_days (day, runs) VALUES (?, 1)"
+                " ON CONFLICT (day) DO UPDATE SET runs = runs + 1",
+                (day.isoformat(),),
+            )
 
     def activity_days(self) -> set[date]:
+        return set(self.activity_counts())
+
+    def activity_counts(self) -> dict[date, int]:
+        """Dzień → liczba uruchomień testów. Dni sprzed licznika mają 0 (ale były aktywne)."""
         with self._connect() as conn:
-            rows = conn.execute("SELECT day FROM activity_days").fetchall()
-        return {date.fromisoformat(row[0]) for row in rows}
+            rows = conn.execute("SELECT day, runs FROM activity_days").fetchall()
+        return {date.fromisoformat(row[0]): row[1] for row in rows}
 
     # --- wersje robocze kodu (autozapis) ---
 
@@ -176,6 +261,53 @@ class ProgressDB:
                 """,
                 (lesson_id, code, now),
             )
+
+    # --- zadania od AI ---
+
+    def add_ai_task(
+        self,
+        *,
+        difficulty: str,
+        title: str,
+        statement: str,
+        starter_code: str,
+        test_code: str,
+        solution_code: str,
+        hints: list[str],
+        topics: list[str],
+        model: str,
+    ) -> int:
+        now = datetime.now().isoformat(timespec="seconds")
+        with self._connect() as conn:
+            cursor = conn.execute(
+                f"INSERT INTO ai_tasks ({AI_TASK_COLUMNS.removeprefix('id, ')})"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    now,
+                    difficulty,
+                    title,
+                    statement,
+                    starter_code,
+                    test_code,
+                    solution_code,
+                    json.dumps(hints, ensure_ascii=False),
+                    json.dumps(topics, ensure_ascii=False),
+                    model,
+                ),
+            )
+            return cursor.lastrowid
+
+    def get_ai_task(self, task_id: int) -> AiTask | None:
+        with self._connect() as conn:
+            row = conn.execute(f"SELECT {AI_TASK_COLUMNS} FROM ai_tasks WHERE id = ?", (task_id,)).fetchone()
+        return AiTask.from_row(row) if row else None
+
+    def list_ai_tasks(self, limit: int = 100) -> list[AiTask]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                f"SELECT {AI_TASK_COLUMNS} FROM ai_tasks ORDER BY id DESC LIMIT ?", (limit,)
+            ).fetchall()
+        return [AiTask.from_row(row) for row in rows]
 
     # --- próby Livecodingu ---
 
@@ -200,6 +332,14 @@ class ProgressDB:
                 f"SELECT {ATTEMPT_COLUMNS} FROM livecoding_attempts ORDER BY id DESC LIMIT ?", (limit,)
             ).fetchall()
         return [Attempt.from_row(row) for row in rows]
+
+    def livecoding_summary(self) -> LivecodingSummary:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT COUNT(*), COALESCE(SUM(passed), 0), MIN(CASE WHEN passed THEN duration_s END)"
+                " FROM livecoding_attempts WHERE finished_at IS NOT NULL"
+            ).fetchone()
+        return LivecodingSummary(attempts=row[0], passed=row[1], best_s=row[2])
 
     def count_sample_run(self, attempt_id: int) -> None:
         with self._connect() as conn:
@@ -237,6 +377,26 @@ class ProgressDB:
                 ),
             )
             return cursor.rowcount == 1
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    """Uzupełnia bazy utworzone przez starsze wersje aplikacji (np. u znajomych po aktualizacji)."""
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(activity_days)")}
+    if "runs" not in columns:
+        conn.execute("ALTER TABLE activity_days ADD COLUMN runs INTEGER NOT NULL DEFAULT 0")
+
+
+def longest_streak(days: set[date]) -> int:
+    """Najdłuższa seria kolejnych dni aktywności w całej historii."""
+    best = 0
+    for day in days:
+        if day - timedelta(days=1) in days:
+            continue  # nie początek serii
+        length = 1
+        while day + timedelta(days=length) in days:
+            length += 1
+        best = max(best, length)
+    return best
 
 
 def compute_streak(days: set[date], today: date) -> int:

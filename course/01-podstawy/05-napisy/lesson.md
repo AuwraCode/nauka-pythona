@@ -46,14 +46,14 @@ name = name.upper()   # dopiero teraz name to 'ALA'
 ## Najważniejsze metody
 
 ```python
-"  Ala ma kota  ".strip()          # 'Ala ma kota' — bez spacji na brzegach
-"Ala".lower(), "Ala".upper()       # ('ala', 'ALA')
-"jan kowalski".title()             # 'Jan Kowalski'
-"a-b-c".replace("-", "")           # 'abc'
-"-".join(["a", "b", "c"])          # 'a-b-c'
-"kot" in "Ala ma kota"             # True
-"python".startswith("py")          # True
-"banan".count("a")                 # 2
+"  Ala ma kota  ".strip()      # 'Ala ma kota' — bez spacji na brzegach
+"Ala".lower(), "Ala".upper()   # ('ala', 'ALA')
+"jan kowalski".title()         # 'Jan Kowalski'
+"a-b-c".replace("-", "")       # 'abc'
+"-".join(["a", "b", "c"])      # 'a-b-c'
+"kot" in "Ala ma kota"         # True
+"python".startswith("py")      # True
+"banan".count("a")             # 2
 ```
 
 ## `split()` — z argumentem i bez
@@ -63,9 +63,13 @@ i bez niego:
 
 ```python
 text = "  jan   kowalski "
-text.split()       # ['jan', 'kowalski'] — dowolne białe znaki, puste kawałki pominięte
-text.split(" ")    # ['', '', 'jan', '', '', 'kowalski', ''] — dzieli dosłownie po każdej spacji
-"".split()         # [] — pusty napis to pusta lista
+text.split()
+# ['jan', 'kowalski'] — dowolne białe znaki, puste kawałki pominięte
+text.split(" ")
+# ['', '', 'jan', '', '', 'kowalski', ''] — dzieli dosłownie
+# po każdej spacji
+"".split()
+# [] — pusty napis to pusta lista
 ```
 
 Do dzielenia tekstu na słowa prawie zawsze chcesz `split()` bez argumentu. `join()` robi
@@ -90,7 +94,7 @@ zbierać kawałki w liście i na końcu połączyć je przez `"".join(parts)`.
 
 ## Typowe błędy
 
-**Metoda bez przypisania** — wynik ląduje w próżni:
+**Metoda bez przypisania** — napisy są niezmienne, więc metoda zwraca nowy napis, a stary zostaje:
 
 ```python
 text = "  hej  "
@@ -98,18 +102,36 @@ text.strip()           # ❌ text nadal ma spacje
 text = text.strip()    # ✅
 ```
 
-**Indeks pustego napisu** — `""[0]` to `IndexError`. Zanim sięgniesz po pierwszy znak, sprawdź,
-czy napis nie jest pusty (`if word:`), albo użyj wycinka `word[:1]`, który dla pustego napisu
-zwróci `''`.
+**Indeks pustego napisu** — pusty napis nie ma pierwszego znaku. Wycinek nie zgłasza błędu,
+najwyżej jest pusty:
 
-**`split(" ")` zamiast `split()`** — przy podwójnych spacjach dostajesz puste kawałki
-(i błąd przy `kawałek[0]`).
+```python
+word = ""
+word[0]       # ❌ IndexError: string index out of range
+word[:1]      # ✅ ''
+```
 
-**Porównanie bez ujednolicenia wielkości liter** — `"Ala" == "ala"` to `False`. Porównuj
-`a.lower() == b.lower()`.
+**`split(" ")` zamiast `split()`** — przy podwójnych spacjach `split(" ")` zwraca puste kawałki:
 
-**Ostatni znak przez `len`** — `word[len(word)]` to `IndexError`; ostatni znak to `word[-1]`
-albo `word[len(word) - 1]`.
+```python
+"ala  ma kota".split(" ")   # ❌ ['ala', '', 'ma', 'kota']
+"ala  ma kota".split()      # ✅ ['ala', 'ma', 'kota']
+```
+
+**Porównanie bez ujednolicenia wielkości liter** — dla Pythona `K` i `k` to różne znaki:
+
+```python
+"Kot" == "kot"                  # ❌ False
+"Kot".lower() == "kot".lower()  # ✅ True
+```
+
+**Ostatni znak przez `len`** — indeksy idą od `0` do `len(word) - 1`:
+
+```python
+word = "kot"
+word[len(word)]    # ❌ IndexError
+word[-1]           # ✅ 't'
+```
 
 ## Zadanie
 

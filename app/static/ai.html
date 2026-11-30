@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Zadania od AI — Nauka Pythona</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span>Nauka Pythona</a>
+    <nav class="tabs" aria-label="Sekcje aplikacji"></nav>
+  </header>
+
+  <main class="briefing">
+    <h1>Zadania od AI</h1>
+    <p class="lead">Claude układa nowe zadanie wyłącznie z tego, co już umiesz, czyli z zaliczonych lekcji.
+      Zanim je zobaczysz, aplikacja sprawdza testami, że rozwiązanie wzorcowe działa. Potem rozwiązujesz
+      je jak zwykłą lekcję: z podpowiedziami i rozwiązaniem po zaliczeniu.</p>
+
+    <section class="known" aria-labelledby="known-title">
+      <h2 id="known-title">Co zna Claude</h2>
+      <p id="known-summary" class="known-summary">Ładowanie…</p>
+      <details id="known-details" hidden>
+        <summary>Zaliczone lekcje</summary>
+        <div id="known-list" class="known-list"></div>
+      </details>
+    </section>
+
+    <form id="generate-form" class="generate">
+      <fieldset class="level-picker">
+        <legend>Poziom trudności</legend>
+        <div id="level-options" class="level-options"></div>
+      </fieldset>
+      <div class="start-row">
+        <button id="generate" type="submit" class="primary big" disabled>Ułóż zadanie</button>
+        <span id="generate-status" class="generate-status" role="status"></span>
+      </div>
+      <p id="key-warning" class="key-warning" hidden>Brak klucza Anthropic API. <a href="settings.html">Wklej go w Ustawieniach</a>.</p>
+      <p class="cost-note">Ułożenie zadania to jedno albo dwa zapytania do Claude (model <code id="model">…</code>):
+        zwykle kilkadziesiąt centów z Twojego konta API i do dwóch minut czekania.</p>
+    </form>
+
+    <section class="history-section" aria-labelledby="tasks-title">
+      <h2 id="tasks-title">Twoje zadania</h2>
+      <div id="tasks"><p class="empty">Ładowanie…</p></div>
+    </section>
+  </main>
+  <script src="common.js"></script>
+  <script src="ai.js"></script>
+</body>
+</html>

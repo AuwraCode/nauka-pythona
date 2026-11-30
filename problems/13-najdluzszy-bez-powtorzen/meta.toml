@@ -1,0 +1,3 @@
+difficulty = "medium"
+tags = ["napisy", "okno przesuwne", "słowniki"]
+requires = "struktury-danych"

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kurs — Nauka Pythona</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span>Nauka Pythona</a>
+    <nav class="tabs" aria-label="Sekcje aplikacji"></nav>
+  </header>
+
+  <main class="home">
+    <section class="hero" aria-labelledby="progress-title">
+      <h1 id="progress-title">Ładowanie…</h1>
+      <div id="course-strip" class="course-strip" aria-hidden="true"></div>
+      <p id="course-note" class="streak"></p>
+      <div id="next-up" class="next-up" hidden>
+        <img id="next-icon" class="next-icon" alt="" hidden>
+        <div class="text">
+          <span class="label">Następna lekcja</span>
+          <strong id="next-title"></strong>
+          <span id="next-module" class="module-name"></span>
+        </div>
+        <a id="next-link" class="button primary big">Otwórz lekcję</a>
+      </div>
+    </section>
+
+    <section id="modules" class="syllabus" aria-label="Moduły kursu"></section>
+  </main>
+  <script src="common.js"></script>
+  <script src="course.js"></script>
+</body>
+</html>

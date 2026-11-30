@@ -1,10 +1,10 @@
-"""Przypadki brzegowe liczenia streaka (app/db.py: compute_streak)."""
+"""Przypadki brzegowe liczenia serii dni (app/db.py: compute_streak, longest_streak)."""
 
 from datetime import date, timedelta
 
 import pytest
 
-from app.db import compute_streak
+from app.db import compute_streak, longest_streak
 
 TODAY = date(2026, 11, 29)
 
@@ -35,3 +35,17 @@ def test_compute_streak(active, expected):
 def test_streak_crosses_month_and_leap_day():
     active = {date(2028, 2, 28), date(2028, 2, 29), date(2028, 3, 1)}
     assert compute_streak(active, date(2028, 3, 1)) == 3
+
+
+@pytest.mark.parametrize(
+    ("active", "expected"),
+    [
+        (set(), 0),
+        (days(5), 1),
+        (days(0, 1, 2, 10, 11), 3),  # najdłuższa seria nie musi być obecną
+        (days(30, 31, 32, 33, 0, 1), 4),
+        (days(0, 2, 4), 1),
+    ],
+)
+def test_longest_streak(active, expected):
+    assert longest_streak(active) == expected

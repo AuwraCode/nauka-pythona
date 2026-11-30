@@ -1,0 +1,3 @@
+difficulty = "medium"
+tags = ["grafy", "sortowanie"]
+requires = "struktury-danych"

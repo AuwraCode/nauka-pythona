@@ -43,7 +43,7 @@ bez form rodzajowych („zrobiłeś”, „zrobiłaś”).
 
 
 class ExplainError(Exception):
-    """Błąd z komunikatem gotowym do pokazania na stronie."""
+    """Błąd z komunikatem gotowym do pokazania na stronie (wspólny dla funkcji korzystających z Claude)."""
 
 
 def _shorten(text: str, limit: int = MAX_TEXT_CHARS) -> str:
@@ -88,12 +88,12 @@ def current_model() -> str:
     return os.environ.get("LEARN_AI_MODEL", DEFAULT_MODEL)
 
 
-def _client(api_key: str | None) -> anthropic.Anthropic:
+def client_for(api_key: str | None) -> anthropic.Anthropic:
     # Bez klucza z Ustawień SDK sam szuka poświadczeń (np. ANTHROPIC_API_KEY ze środowiska).
     return anthropic.Anthropic(api_key=api_key) if api_key else anthropic.Anthropic()
 
 
-def _translate(exc: Exception, model: str) -> ExplainError:
+def translate_error(exc: Exception, model: str) -> ExplainError:
     """Błędy SDK → komunikaty po polsku (od najbardziej szczegółowego)."""
     if isinstance(exc, anthropic.AuthenticationError):
         return ExplainError("Klucz Anthropic API jest nieprawidłowy — wklej go ponownie w Ustawieniach.")
@@ -119,9 +119,9 @@ def check_key(api_key: str | None) -> str:
     """Sprawdza klucz bez kosztów — pyta tylko o model (GET /v1/models/{id})."""
     model = current_model()
     try:
-        _client(api_key).models.retrieve(model)
+        client_for(api_key).models.retrieve(model)
     except (anthropic.AnthropicError, TypeError) as exc:
-        raise _translate(exc, model) from exc
+        raise translate_error(exc, model) from exc
     return f"Klucz działa — model {model} jest dostępny."
 
 
@@ -131,7 +131,7 @@ def explain_failures(lesson_markdown: str, code: str, result: RunResult, api_key
     fallback = (
         {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"} if model in FALLBACK_MODELS else {}
     )
-    client = _client(api_key)
+    client = client_for(api_key)
     try:
         response = client.beta.messages.create(
             model=model,
@@ -146,7 +146,7 @@ def explain_failures(lesson_markdown: str, code: str, result: RunResult, api_key
             **fallback,
         )
     except (anthropic.AnthropicError, TypeError) as exc:
-        raise _translate(exc, model) from exc
+        raise translate_error(exc, model) from exc
 
     if response.stop_reason == "refusal":
         raise ExplainError("Model odmówił odpowiedzi na to zapytanie.")

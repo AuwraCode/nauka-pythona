@@ -1,0 +1,3 @@
+difficulty = "medium"
+tags = ["programowanie dynamiczne"]
+requires = "struktury-danych"

@@ -103,12 +103,32 @@ pesel[2:4]    # ✅ '05'
 int("4") * 3     # ✅ 12
 ```
 
-**Sprawdzanie miesiąca przed odjęciem dodatku** — `23` to poprawny miesiąc (marzec 2000+),
-choć `23 > 12`. Najpierw odejmij dodatek stulecia, potem sprawdzaj zakres 1–12.
+**Sprawdzanie miesiąca przed odjęciem dodatku** — zakodowany miesiąc może być większy niż 12:
 
-**Brak drugiego `% 10`** — dla sum kończących się zerem wyjdzie cyfra kontrolna `10`.
+```python
+# marzec, urodzenie w latach 2000–2099 (dodatek 20)
+month = 23
+# ❌ False — poprawny miesiąc wygląda na błędny
+print(1 <= month <= 12)
+# ✅ True
+print(1 <= month - 20 <= 12)
+```
 
-**`int(pesel)` na całym numerze** — gubi wiodące zero (patrz wyżej).
+**Brak drugiego `% 10`** — gdy suma kończy się zerem, `10 - 0` daje `10`, a to nie jest cyfra:
+
+```python
+total = 30
+print(10 - total % 10)          # ❌ 10
+print((10 - total % 10) % 10)   # ✅ 0
+```
+
+**`int(pesel)` na całym numerze** — liczba nie przechowuje wiodących zer, napis tak:
+
+```python
+pesel = "05230312345"
+print(int(pesel))     # ❌ 5230312345
+print(pesel[0:2])     # ✅ 05
+```
 
 ## Zadanie
 

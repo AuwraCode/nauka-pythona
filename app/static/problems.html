@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Problemy — Nauka Pythona</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span>Nauka Pythona</a>
+    <nav class="tabs" aria-label="Sekcje aplikacji"></nav>
+  </header>
+
+  <main class="catalog">
+    <h1>Problemy</h1>
+    <p class="lead">Zadania algorytmiczne jak na rozmowach technicznych: krótka treść, przykłady i testy.
+      Zacznij od łatwych. Dopisek „Przyda się” mówi, po którym module kursu problem będzie w zasięgu.</p>
+    <div id="level-summary" class="level-summary"></div>
+
+    <div class="filters">
+      <div id="filter-difficulty" class="segmented" role="group" aria-label="Poziom trudności"></div>
+      <div id="filter-status" class="segmented" role="group" aria-label="Status"></div>
+      <label class="tag-filter">Temat
+        <select id="filter-tag"><option value="">wszystkie</option></select>
+      </label>
+    </div>
+    <p id="filter-count" class="filter-count" role="status"></p>
+    <ol id="problem-list" class="problem-list"><li class="empty">Ładowanie…</li></ol>
+  </main>
+  <script src="common.js"></script>
+  <script src="problems.js"></script>
+</body>
+</html>

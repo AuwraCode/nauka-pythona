@@ -1,0 +1,3 @@
+difficulty = "medium"
+tags = ["zbiory", "tablice"]
+requires = "struktury-danych"

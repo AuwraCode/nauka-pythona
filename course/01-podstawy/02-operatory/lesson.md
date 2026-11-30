@@ -124,7 +124,8 @@ hours = 7200 // 3600    # ✅ 2
 
 ```python
 x = 5
-x == 1 or 2            # ❌ 2, czyli „prawda” — bo `x == 1` jest False, więc or zwraca 2
+# ❌ 2, czyli „prawda” — bo `x == 1` jest False, więc or zwraca 2
+x == 1 or 2
 x == 1 or x == 2       # ✅ False
 x in (1, 2)            # ✅ False — krócej
 ```

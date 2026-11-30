@@ -70,6 +70,7 @@ async function deleteKey() {
 function updateSummary(data) {
   const parts = [`zmiany do pobrania: ${data.behind}`];
   if (data.new_lessons) parts.push(`nowe lekcje: ${data.new_lessons}`);
+  if (data.new_problems) parts.push(`nowe problemy: ${data.new_problems}`);
   return parts.join(", ");
 }
 
@@ -119,7 +120,8 @@ async function applyUpdates() {
       );
     } else {
       const lessons = data.new_lessons ? ` Nowe lekcje: ${data.new_lessons}.` : "";
-      result.replaceChildren(el("p", null, `Pobrano.${lessons} Wróć do listy lekcji — zmiany już są widoczne.`));
+      const problems = data.new_problems ? ` Nowe problemy: ${data.new_problems}.` : "";
+      result.replaceChildren(el("p", null, `Pobrano.${lessons}${problems} Zmiany są już widoczne w aplikacji.`));
     }
     apply.hidden = true;
   } catch (error) {

@@ -33,7 +33,8 @@ Każda wartość ma typ. Podejrzysz go funkcją `type()`, a sprawdzisz funkcją 
 type(4.99)                      # <class 'float'>
 isinstance(3, int)              # True
 isinstance("3", int)            # False — to napis, nie liczba
-isinstance(4.99, (int, float))  # True — krotka typów znaczy „int albo float”
+isinstance(4.99, (int, float))
+# True — krotka typów znaczy „int albo float”
 ```
 
 Typ decyduje o tym, co robią operatory. Ten sam znak `+` dla liczb dodaje, a dla napisów skleja:

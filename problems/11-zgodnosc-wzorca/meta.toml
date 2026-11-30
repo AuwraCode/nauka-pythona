@@ -1,0 +1,3 @@
+difficulty = "easy"
+tags = ["słowniki", "napisy"]
+requires = "struktury-danych"

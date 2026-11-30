@@ -1,8 +1,9 @@
 """Uruchamianie testów pytest na kodzie użytkownika w osobnym procesie.
 
 Kod trafia do tymczasowego katalogu jako ``solution.py`` obok kopii ``test_solution.py``
-lekcji. Testy importują ``from solution import ...``, więc ten sam plik testów sprawdza
-kod z edytora, rozwiązanie wzorcowe i kod startowy.
+lekcji (albo kodu testów podanego jako tekst — tak działają zadania od AI). Testy importują
+``from solution import ...``, więc ten sam plik testów sprawdza kod z edytora, rozwiązanie
+wzorcowe i kod startowy.
 
 To nie jest piaskownica: kod działa z uprawnieniami użytkownika. Chronią go timeout,
 zabicie całej grupy procesów i odcięcie konfiguracji/zmiennych środowiska aplikacji.
@@ -45,10 +46,18 @@ PYTEST_INI = (
 # Konwencja testów kursu: po lewej wynik funkcji, po prawej wartość oczekiwana.
 CONFTEST = '''\
 import json
+from pathlib import Path
 
 _RECORD = {record!r}
 _LIMIT = 2000
+_HERE = Path(__file__).resolve().parent
 _current = {{"test": None}}
+
+
+def _is_main_run(config):
+    # W module 05 pytester uruchamia testy ucznia w tym samym procesie, a ten plik ładuje się także tam.
+    # Zapisujemy tylko porównania z głównego przebiegu (uruchomionego w tym katalogu), nie z testów ucznia.
+    return Path(config.invocation_params.dir).resolve() == _HERE
 
 
 def _unwrap(value):
@@ -64,11 +73,12 @@ def _show(value):
 
 
 def pytest_runtest_setup(item):
-    _current["test"] = item.nodeid.split("::", 1)[-1]
+    if _is_main_run(item.config):
+        _current["test"] = item.nodeid.split("::", 1)[-1]
 
 
 def pytest_assertrepr_compare(config, op, left, right):
-    if op in ("==", "is"):
+    if op in ("==", "is") and _is_main_run(config):
         expected = _unwrap(right)
         record = {{
             "test": _current["test"],
@@ -124,11 +134,12 @@ class RunResult:
 
 
 def run_tests(
-    code: str, test_file: Path, timeout: float = TIMEOUT_S, marker: str | None = None
+    code: str, tests: Path | str, timeout: float = TIMEOUT_S, marker: str | None = None
 ) -> RunResult:
-    """Uruchamia testy; z ``marker`` tylko testy z tym markerem (np. jawne w Livecodingu)."""
+    """Uruchamia testy na ``code``. ``tests`` to plik test_solution.py (``Path``) albo sam kod
+    testów (``str``). Z ``marker`` — tylko testy z tym markerem (np. jawne w Livecodingu)."""
     started = time.monotonic()
-    result = _check_syntax(code) or _run_pytest(code, test_file, timeout, marker)
+    result = _check_syntax(code) or _run_pytest(code, tests, timeout, marker)
     result.duration_s = round(time.monotonic() - started, 2)
     return result
 
@@ -154,12 +165,15 @@ def _check_syntax(code: str) -> RunResult | None:
     return None
 
 
-def _run_pytest(code: str, test_file: Path, timeout: float, marker: str | None) -> RunResult:
+def _run_pytest(code: str, tests: Path | str, timeout: float, marker: str | None) -> RunResult:
     # ignore_cleanup_errors: na Windowsie pliki bywają chwilę zablokowane po zabiciu procesu.
     with tempfile.TemporaryDirectory(prefix="learn-run-", ignore_cleanup_errors=True) as tmp_name:
         tmp = Path(tmp_name)
         (tmp / "solution.py").write_text(code, encoding="utf-8")
-        shutil.copyfile(test_file, tmp / "test_solution.py")
+        if isinstance(tests, Path):
+            shutil.copyfile(tests, tmp / "test_solution.py")
+        else:
+            (tmp / "test_solution.py").write_text(tests, encoding="utf-8")
         (tmp / "pytest.ini").write_text(PYTEST_INI, encoding="utf-8")
         record = tmp / "comparisons.jsonl"
         (tmp / "conftest.py").write_text(CONFTEST.format(record=str(record)), encoding="utf-8")
@@ -206,6 +220,9 @@ def _command(marker: str | None = None) -> list[str]:
         "--no-header",
         "-p",
         "no:cacheprovider",
+        # pytester: w module 05 sprawdzarka uruchamia testy napisane przez ucznia na kilku implementacjach.
+        "-p",
+        "pytester",
         "--basetemp=.pytest-tmp",
         "--junitxml=report.xml",
         *selection,

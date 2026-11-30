@@ -1,0 +1,3 @@
+difficulty = "easy"
+tags = ["tablice", "dwa wskaźniki"]
+requires = "struktury-danych"

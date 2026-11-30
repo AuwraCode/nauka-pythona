@@ -29,6 +29,62 @@ function lessonApiPath(id) {
   return "/api/lessons/" + id.split("/").map(encodeURIComponent).join("/");
 }
 
+// --- zakładki w górnym pasku (wszystkie strony poza ekranem pracy) ---
+
+const TABS = [
+  { href: "/", page: "index.html", label: "Start" },
+  { href: "course.html", label: "Kurs" },
+  { href: "problems.html", label: "Problemy" },
+  { href: "ai.html", label: "Zadania od AI" },
+  { href: "livecoding.html", label: "Livecoding" },
+  { href: "settings.html", label: "Ustawienia", end: true },
+];
+
+function renderTabs() {
+  const nav = document.querySelector("nav.tabs");
+  if (!nav) return;
+  const current = location.pathname.split("/").pop() || "index.html";
+  for (const tab of TABS) {
+    if (tab.end) nav.append(el("span", "spacer"));
+    const link = el("a", "tab", tab.label);
+    link.href = tab.href;
+    if ((tab.page || tab.href) === current) link.setAttribute("aria-current", "page");
+    nav.append(link);
+  }
+}
+
+renderTabs();
+
+// --- liczebniki i daty po polsku ---
+
+// plural(5, "dzień", "dni", "dni") → "5 dni"; formy: 1, 2–4 (bez 12–14), reszta.
+function plural(count, one, few, many) {
+  const tens = count % 100;
+  const units = count % 10;
+  const form = count === 1 ? one : units >= 2 && units <= 4 && (tens < 12 || tens > 14) ? few : many;
+  return `${count} ${form}`;
+}
+
+function isoDay(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+// „dziś, 14:02”, „wczoraj, 9:15”, dalej „28 lis”.
+function formatWhen(iso) {
+  const date = new Date(iso);
+  const time = date.toLocaleTimeString("pl-PL", { hour: "numeric", minute: "2-digit" });
+  const today = new Date();
+  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+  if (isoDay(date) === isoDay(today)) return `dziś, ${time}`;
+  if (isoDay(date) === isoDay(yesterday)) return `wczoraj, ${time}`;
+  return date.toLocaleDateString("pl-PL", { day: "numeric", month: "short" });
+}
+
+// Poziom trudności jako kolorowa etykieta (łatwe / średnie / trudne).
+function difficultyLabel(difficulty, label) {
+  return el("span", `difficulty ${difficulty}`, label);
+}
+
 // Każde żądanie niesie nagłówek X-Learn — serwer odrzuca bez niego wszystko poza GET.
 // keepalive pozwala dokończyć zapis, gdy strona jest właśnie zamykana.
 async function api(path, { method = "GET", body, keepalive = false } = {}) {

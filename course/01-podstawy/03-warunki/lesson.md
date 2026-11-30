@@ -29,7 +29,8 @@ score = 95
 if score >= 50:
     label = "zaliczone"
 elif score >= 90:
-    label = "celująco"    # nigdy się nie wykona — 95 złapał już pierwszy warunek
+    # nigdy się nie wykona — 95 złapał już pierwszy warunek
+    label = "celująco"
 ```
 
 Przy progach zaczynaj od skrajnej wartości (tu: od 90 w dół) — wtedy każdy kolejny warunek
@@ -117,7 +118,24 @@ if isinstance(value, bool) or not isinstance(value, (int, float)):
 
 ## Typowe błędy
 
-**Zła kolejność progów** — szeroki warunek na początku „zjada” węższe (przykład z `score` wyżej).
+**Zła kolejność progów** — Python bierze pierwszy pasujący warunek, więc szeroki warunek na początku
+„zjada” węższe:
+
+```python
+speed = 130
+
+# ❌ 130 > 50, więc mandat wyjdzie 100, a próg 120 nigdy się nie sprawdzi
+if speed > 50:
+    fine = 100
+elif speed > 120:
+    fine = 500
+
+# ✅ od najwyższego progu w dół — mandat 500
+if speed > 120:
+    fine = 500
+elif speed > 50:
+    fine = 100
+```
 
 **Brak `return` na jednej ze ścieżek** — funkcja dochodzi do końca i zwraca `None`:
 
@@ -127,25 +145,46 @@ def sign(n):
         return "dodatnia"
     elif n < 0:
         return "ujemna"
-    # ❌ dla 0 funkcja nic nie zwraca → None
+    # ❌ bez ostatniej linii dla 0 funkcja nic nie zwraca → None
     return "zero"    # ✅ każda ścieżka kończy się return
 ```
 
-**Osobne `if` zamiast `elif`** — kilka bloków wykona się jeden po drugim i ostatni nadpisze wynik:
+**Osobne `if` zamiast `elif`** — każdy `if` sprawdza się niezależnie, więc późniejszy nadpisze wynik:
 
 ```python
-points = 95
-if points >= 90:
-    grade = 5
-if points >= 50:     # ❌ też prawdziwe dla 95 — grade zmieni się na 3
-    grade = 3
+battery = 80
+
+# ❌ oba warunki są prawdziwe dla 80 — icon kończy jako "połowa"
+if battery >= 75:
+    icon = "pełna"
+if battery >= 25:
+    icon = "połowa"
+
+# ✅ elif sprawdza się tylko wtedy, gdy poprzedni warunek
+#    był fałszywy — icon to "pełna"
+if battery >= 75:
+    icon = "pełna"
+elif battery >= 25:
+    icon = "połowa"
 ```
 
-**`if not value` zamiast `if value is None`** — `0` i `""` też są „fałszywe”.
+**`if not value` zamiast `if value is None`** — `0` i `""` też są „fałszywe”, choć to poprawne wartości:
 
-**`if x == True`** — wystarczy `if x:`; porównywanie z `True` bywa mylące, bo `1 == True`.
+```python
+count = 0
+if not count:          # ❌ wejdzie tu także dla 0
+    print("brak danych")
+if count is None:      # ✅ tylko prawdziwy brak wartości
+    print("brak danych")
+```
 
-**Zapomniany `bool`** — `isinstance(True, int)` to `True`, więc sama kontrola `int` przepuści `True`.
+**Zapomniany `bool`** — `True` i `False` są liczbami całkowitymi, więc sama kontrola `int` je przepuści:
+
+```python
+value = True
+print(isinstance(value, int))                                  # ❌ True
+print(isinstance(value, int) and not isinstance(value, bool))  # ✅ False
+```
 
 ## Zadanie
 

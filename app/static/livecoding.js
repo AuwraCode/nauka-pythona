@@ -86,7 +86,9 @@ async function start() {
   $("#session").hidden = false;
   document.body.classList.add("workspace");
   document.title = `Livecoding: ${task.title} — Nauka Pythona`;
-  $("#task-sep").hidden = false;
+  // W trakcie próby zamiast zakładek: nazwa zadania (wyjście ze strony przerywa próbę).
+  document.querySelector("nav.tabs").hidden = true;
+  $("#session-crumbs").hidden = false;
   $("#title").textContent = task.title;
   const theory = $("#theory");
   theory.innerHTML = task.theory_html; // HTML z serwera: Markdown z wyłączonym surowym HTML

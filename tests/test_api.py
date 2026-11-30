@@ -93,9 +93,28 @@ def test_course_lists_modules_and_lessons(client):
         "title": "Zmienne, typy i konwersje",
         "completed": False,
     }
+    assert data["modules"][0]["icon"] == "/api/modules/podstawy/icon.svg"
     total = sum(len(m["lessons"]) for m in data["modules"])
     assert data["stats"] == {"completed": 0, "total": total, "streak": 0}
     assert data["livecoding_available"] is True
+
+
+def test_module_icon_is_served_as_inert_svg(client):
+    response = client.get("/api/modules/podstawy/icon.svg")
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "image/svg+xml"
+    assert response.content == (COURSE / "01-podstawy" / "icon.svg").read_bytes()
+    # Otwarta bezpośrednio ikona nie może uruchomić skryptu w kontekście aplikacji.
+    assert response.headers["content-security-policy"].startswith("default-src 'none'")
+    assert response.headers["x-content-type-options"] == "nosniff"
+
+
+def test_module_without_icon_and_unknown_modules(tmp_path):
+    client = make_client(tmp_path / "progress.db", course_dir=make_fake_course(tmp_path, tasks=1))
+    assert client.get("/api/course").json()["modules"][0]["icon"] is None
+    assert client.get("/api/modules/zadania-rekrutacyjne/icon.svg").status_code == 404
+    assert client.get("/api/modules/nie-ma-takiego/icon.svg").status_code == 404
+    assert client.get("/api/modules/..%2F..%2Fapp/icon.svg").status_code == 404
 
 
 def test_full_lesson_flow(client):
@@ -103,7 +122,8 @@ def test_full_lesson_flow(client):
     lesson = client.get(LESSON).json()
     assert lesson["starter_code"] == starter
     assert lesson["completed"] is False
-    assert lesson["module_title"] == "01 — Podstawy"
+    assert lesson["kind"] == "lesson"
+    assert lesson["section"] == {"title": "01 — Podstawy", "href": "course.html#podstawy"}
 
     # Kod startowy → czerwone testy, lekcja niezaliczona, rozwiązanie zablokowane.
     result = client.post(f"{LESSON}/run", json={"code": starter}).json()
@@ -197,17 +217,34 @@ def test_draft_rejects_unknown_lesson_missing_header_and_huge_code(client):
 # --- następna lekcja i konfiguracja ---
 
 
+def make_course_with_gap(tmp_path: Path) -> Path:
+    """Kurs niezależny od prawdziwej treści: 2 lekcje, pusty moduł, 1 lekcja."""
+    root = tmp_path / "course"
+    for folder, lessons in (("01-pierwszy", ["01-a", "02-b"]), ("02-pusty", []), ("03-trzeci", ["01-c"])):
+        module = root / folder
+        module.mkdir(parents=True)
+        (module / "README.md").write_text(f"# {folder}\n", encoding="utf-8")
+        for lesson in lessons:
+            shutil.copytree(LESSON_DIR, module / lesson)
+    return root
+
+
 @pytest.mark.parametrize(
     ("lesson_path", "expected"),
     [
-        ("podstawy/zmienne", "podstawy/operatory"),
-        ("podstawy/mini-projekt-pesel", "zadania-rekrutacyjne/nawiasy"),  # puste moduły są pomijane
-        ("zadania-rekrutacyjne/kompresja-rle", None),  # ostatnia lekcja kursu
+        ("pierwszy/a", "pierwszy/b"),
+        ("pierwszy/b", "trzeci/c"),  # moduły bez lekcji są pomijane
+        ("trzeci/c", None),  # ostatnia lekcja kursu
     ],
 )
-def test_next_lesson(client, lesson_path, expected):
-    following = client.get(f"/api/lessons/{lesson_path}").json()["next_lesson"]
-    assert (following and following["id"]) == expected
+def test_next_lesson(tmp_path, lesson_path, expected):
+    client = make_client(tmp_path / "progress.db", course_dir=make_course_with_gap(tmp_path))
+    following = client.get(f"/api/lessons/{lesson_path}").json()["next"]
+    if expected is None:
+        assert following is None
+    else:
+        assert following["href"] == f"lesson.html?id={expected.replace('/', '%2F')}"
+        assert following["label"] == "Następna lekcja"
 
 
 def test_config_prefers_local_monaco(client, tmp_path, monkeypatch):

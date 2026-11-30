@@ -8,18 +8,15 @@ lekcję (z podpowiedziami i rozwiązaniem po zaliczeniu), a w trybie **Livecodin
 
 1. `01-nawiasy` — poprawność nawiasów (stos)
 2. `02-kompresja-rle` — kompresja i dekompresja RLE
-
-## Planowane zadania
-
-3. `03-anagramy` — grupowanie anagramów (słowniki, sortowanie)
-4. `04-dwie-liczby` — „two sum”: para liczb o zadanej sumie w czasie O(n)
-5. `05-scalanie-przedzialow` — scalanie nakładających się przedziałów
-6. `06-liczby-rzymskie` — konwersja liczb arabskich ↔ rzymskich
-7. `07-najczestsze-slowa` — k najczęstszych słów w tekście (`Counter`)
-8. `08-parser-logow` — analiza logów: błędy na godzinę, najaktywniejsze adresy IP
-9. `09-lru-cache` — własny cache LRU (klasa, `OrderedDict`)
-10. `10-rate-limiter` — ogranicznik liczby żądań w oknie czasowym
-11. `11-splaszczanie` — spłaszczanie zagnieżdżonych list i słowników
-12. `12-konto-bankowe` — klasa konta z historią operacji i walidacją
-13. `13-wyszukiwanie-binarne` — wyszukiwanie binarne i jego warianty
-14. `14-macierz-spiralnie` — odczyt macierzy po spirali
+3. `03-anagramy` — sprawdzanie i grupowanie anagramów (słowniki, sortowanie)
+4. `04-dwie-liczby` — „two sum”: para liczb o zadanej sumie i liczba takich par w czasie O(n)
+5. `05-scalanie-przedzialow` — scalanie nakładających się przedziałów i wolne okna w kalendarzu
+6. `06-liczby-rzymskie` — konwersja liczb arabskich ↔ rzymskich z walidacją zapisu
+7. `07-najczestsze-slowa` — zliczanie słów i k najczęstszych słów w tekście (`Counter`, sortowanie)
+8. `08-parser-logow` — analiza logów: parsowanie linii, błędy na godzinę, najaktywniejsze adresy IP
+9. `09-lru-cache` — własny cache LRU z operacjami w O(1) (klasa, `OrderedDict`)
+10. `10-rate-limiter` — ogranicznik liczby żądań w oknie przesuwnym (klasa, `deque`)
+11. `11-splaszczanie` — spłaszczanie zagnieżdżonych list i słowników (rekurencja)
+12. `12-konto-bankowe` — klasa konta z historią operacji, przelewami i własnym wyjątkiem
+13. `13-wyszukiwanie-binarne` — wyszukiwanie binarne: pierwsze wystąpienie, miejsce wstawienia, liczba wystąpień
+14. `14-macierz-spiralnie` — odczyt macierzy po spirali i budowa macierzy spiralnej

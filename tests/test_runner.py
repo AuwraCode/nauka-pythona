@@ -190,3 +190,34 @@ def test_lesson_01_01_solution_passes_and_starter_fails():
     starter = (LESSON / "starter.py").read_text(encoding="utf-8")
     assert run_tests(solution, tests).status == "passed"
     assert run_tests(starter, tests).status == "failed"
+
+
+NESTED_TESTS = '''\
+from solution import VALUE
+
+INNER = "def test_same_name():\\n    assert 'uczeń' == 'inny'\\n"
+
+
+def test_same_name(pytester):
+    pytester.makepyfile(test_inner=INNER)
+    pytester.inline_run("-p", "no:cacheprovider")
+    assert VALUE == 2, "zewnętrzny test"
+
+
+def test_without_comparison(pytester):
+    pytester.makepyfile(test_inner=INNER.replace("test_same_name", "test_without_comparison"))
+    pytester.inline_run("-p", "no:cacheprovider")
+    assert False, "zewnętrzny test bez porównania"
+'''
+
+
+def test_nested_pytester_runs_do_not_leak_comparisons(tmp_path):
+    # Moduł 05: sprawdzarka uruchamia testy ucznia przez pytester w tym samym procesie.
+    # Porównania z testów ucznia nie mogą trafić do testów sprawdzarki o tej samej nazwie.
+    path = tmp_path / "test_solution.py"
+    path.write_text(NESTED_TESTS, encoding="utf-8")
+    result = run_tests("VALUE = 1\n", path)
+    tests = {test.name: test for test in result.tests}
+    same = tests["test_same_name"].comparison
+    assert (same.actual, same.expected) == ("1", "2")
+    assert tests["test_without_comparison"].comparison is None

@@ -3,16 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Lekcja — Nauka Pythona</title>
+  <title>Ćwiczenie — Nauka Pythona</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
 </head>
 <body class="workspace">
   <header class="topbar">
-    <a class="brand" href="/" title="Wszystkie lekcje"><span class="brand-mark" aria-hidden="true"></span>Nauka Pythona</a>
-    <nav class="crumbs" aria-label="Lekcja">
-      <span id="module-title" class="module-name"></span><span class="sep">/</span>
+    <a class="brand" href="/" title="Menu główne"><span class="brand-mark" aria-hidden="true"></span>Nauka Pythona</a>
+    <nav class="crumbs" aria-label="Ćwiczenie">
+      <a id="section" class="module-name"></a><span class="sep">/</span>
       <h1 id="title">Ładowanie…</h1>
+      <span id="difficulty-slot"></span>
     </nav>
     <span id="badge" class="badge" hidden>Zaliczona</span>
     <a id="next" class="button accent" hidden>Następna lekcja</a>
@@ -20,6 +21,7 @@
   </header>
   <div class="split">
     <section class="pane-theory">
+      <div id="exercise-meta" class="exercise-meta" hidden></div>
       <article id="theory" class="theory"></article>
       <section id="hints" class="aside" hidden>
         <h2>Podpowiedzi</h2>

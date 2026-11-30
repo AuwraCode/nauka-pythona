@@ -1,0 +1,3 @@
+difficulty = "hard"
+tags = ["programowanie dynamiczne", "napisy"]
+requires = "struktury-danych"

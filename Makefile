@@ -8,9 +8,9 @@ run:
 test:
 	uv run pytest
 
-# Tylko walidacja treści kursu (po dodaniu albo zmianie lekcji)
+# Tylko walidacja treści: lekcje kursu i problemy (po dodaniu albo zmianie treści)
 check:
-	uv run pytest tests/test_course_content.py
+	uv run pytest tests/test_course_content.py tests/test_problems_content.py
 
 # Jednorazowo: lokalna kopia edytora Monaco, żeby działał bez internetu
 vendor:

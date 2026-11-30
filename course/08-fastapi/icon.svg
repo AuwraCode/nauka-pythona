@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- FastAPI: żądanie do serwera i odpowiedź -->
+  <rect stroke="#6aa8e0" x="13.5" y="4" width="7.5" height="16" rx="2"/>
+  <path stroke="#6aa8e0" stroke-width="1.6" d="M16.2 8.3 H18.3 M16.2 11.6 H18.3"/>
+  <path stroke="#ffd43b" d="M3 8.5 H10.5 M8 6 L10.5 8.5 L8 11"/>
+  <path stroke="#6aa8e0" d="M10.5 15.5 H3 M5.5 13 L3 15.5 L5.5 18"/>
+</svg>

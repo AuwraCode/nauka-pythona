@@ -59,14 +59,21 @@ def needs_restart(files: list[str]) -> bool:
 
 def _summarize(repo: Path, rev_range: str) -> dict:
     files: list[str] = []
-    new_lessons = 0
+    new_lessons = new_problems = 0
     for line in _git(repo, "diff", "--name-status", rev_range).splitlines():
         parts = line.split("\t")
         status, path = parts[0], parts[-1]
         files.append(path)
         if status.startswith("A") and path.startswith("course/") and path.endswith("/lesson.md"):
             new_lessons += 1
-    return {"files": files, "new_lessons": new_lessons, "needs_restart": needs_restart(files)}
+        if status.startswith("A") and path.startswith("problems/") and path.endswith("/problem.md"):
+            new_problems += 1
+    return {
+        "files": files,
+        "new_lessons": new_lessons,
+        "new_problems": new_problems,
+        "needs_restart": needs_restart(files),
+    }
 
 
 def check(repo: Path) -> dict:
@@ -78,7 +85,7 @@ def check(repo: Path) -> dict:
         raise UpdateError(f"Nie udało się połączyć z GitHubem: {exc}") from exc
     behind = int(_git(repo, "rev-list", "--count", "HEAD..@{u}").strip() or 0)
     if not behind:
-        return {"behind": 0, "commits": [], "files": [], "new_lessons": 0, "needs_restart": False}
+        return {"behind": 0, "commits": [], "files": [], "new_lessons": 0, "new_problems": 0, "needs_restart": False}
     commits = _git(repo, "log", "--format=%s", "HEAD..@{u}").splitlines()
     return {"behind": behind, "commits": commits[:20], **_summarize(repo, "HEAD..@{u}")}
 
@@ -93,5 +100,5 @@ def apply(repo: Path) -> dict:
         raise UpdateError(f"Nie udało się pobrać zmian: {exc}") from exc
     after = _git(repo, "rev-parse", "HEAD").strip()
     if before == after:
-        return {"updated": False, "files": [], "new_lessons": 0, "needs_restart": False}
+        return {"updated": False, "files": [], "new_lessons": 0, "new_problems": 0, "needs_restart": False}
     return {"updated": True, **_summarize(repo, f"{before}..{after}")}

@@ -1,30 +1,38 @@
 """API aplikacji + serwowanie frontendu.
 
-Wszystkie trasy to zwykłe ``def`` — FastAPI wykonuje je w puli wątków, więc
-uruchamianie pytesta w subprocessie nie blokuje serwera.
+Wszystkie trasy to zwykłe ``def`` — FastAPI wykonuje je w puli wątków, więc uruchamianie
+pytesta w subprocessie i zapytania do Claude nie blokują serwera.
+
+Lekcje, problemy i zadania od AI to ćwiczenia z tym samym API (treść, wersja robocza, podpowiedzi,
+rozwiązanie po zaliczeniu, testy, „Wyjaśnij mój błąd”) pod trzema adresami:
+``/api/lessons/{moduł}/{lekcja}``, ``/api/problems/{slug}`` i ``/api/ai/tasks/{id}``.
 """
 
 from __future__ import annotations
 
 import random
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from typing import Literal
+from urllib.parse import quote
 
-from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app import course, updates
-from app.db import Attempt, ProgressDB, compute_streak
+from app import course, generator, updates
+from app.db import AiTask, Attempt, ProgressDB, compute_streak, longest_streak
 from app.explain import ExplainError, check_key, current_model, explain_failures
-from app.runner import RunResult, run_tests
+from app.runner import run_tests
 from app.settings import InvalidKey, KeyStore, key_hint, normalize_key
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_COURSE_DIR = ROOT / "course"
+DEFAULT_PROBLEMS_DIR = ROOT / "problems"
 DEFAULT_DB_PATH = ROOT / "data" / "progress.db"
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -51,6 +59,54 @@ class ApiKeyRequest(BaseModel):
     key: str = Field(max_length=1000)
 
 
+class GenerateRequest(BaseModel):
+    difficulty: Literal["easy", "medium", "hard"]
+
+
+@dataclass(frozen=True)
+class Exercise:
+    """Lekcja, problem albo zadanie od AI — wszystko, czego potrzebują wspólne trasy."""
+
+    key: str  # klucz postępu w bazie
+    kind: str  # lesson | problem | ai
+    title: str
+    statement_md: str  # cała treść w Markdownie (dla „Wyjaśnij mój błąd”)
+    statement_html: str
+    starter: str
+    tests: Path | str  # plik test_solution.py albo kod testów (zadania od AI)
+    hints: list[str]
+    solution: str | None  # nigdy nie trafia do przeglądarki przed zaliczeniem
+    section: dict  # okruszek w nagłówku: {"title", "href"}
+    next: dict | None = None  # {"title", "href", "label"}
+    extra: dict = field(default_factory=dict)  # np. poziom trudności i tematy
+
+
+LOCKED_SOLUTION = {
+    "lesson": "Rozwiązanie wzorcowe odblokuje się po zaliczeniu lekcji.",
+    "problem": "Rozwiązanie wzorcowe odblokuje się po rozwiązaniu problemu.",
+    "ai": "Rozwiązanie wzorcowe odblokuje się po zaliczeniu zadania.",
+}
+NO_KNOWN_LESSONS = (
+    "Zalicz najpierw co najmniej jedną lekcję — Claude układa zadania wyłącznie z przerobionego materiału."
+)
+
+
+def lesson_href(lesson_id: str) -> str:
+    return f"lesson.html?id={quote(lesson_id, safe='')}"
+
+
+def problem_href(slug: str) -> str:
+    return f"lesson.html?problem={quote(slug, safe='')}"
+
+
+def ai_task_href(task_id: int) -> str:
+    return f"lesson.html?ai={task_id}"
+
+
+def difficulty_info(difficulty: str) -> dict:
+    return {"difficulty": difficulty, "difficulty_label": course.DIFFICULTIES.get(difficulty, difficulty)}
+
+
 def monaco_source() -> str:
     """Lokalna kopia Monaco (praca offline), jeśli istnieje; w przeciwnym razie CDN."""
     return "/vendor/monaco/vs" if (LOCAL_MONACO / "loader.js").is_file() else MONACO_CDN
@@ -58,6 +114,15 @@ def monaco_source() -> str:
 
 def local_now() -> datetime:
     return datetime.now().astimezone()
+
+
+# Ikony modułów idą do <img>, gdzie SVG nie wykona skryptów. CSP blokuje je także wtedy,
+# gdy ktoś otworzy adres ikony bezpośrednio.
+ICON_HEADERS = {
+    "Cache-Control": "no-cache",
+    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",
+    "X-Content-Type-Options": "nosniff",
+}
 
 
 def create_app(
@@ -68,6 +133,8 @@ def create_app(
     explainer: Callable[..., str] = explain_failures,
     key_checker: Callable[[str | None], str] = check_key,
     repo_dir: Path = ROOT,
+    problems_dir: Path = DEFAULT_PROBLEMS_DIR,
+    task_generator: Callable[..., generator.TaskDraft] = generator.generate_task,
 ) -> FastAPI:
     db = ProgressDB(db_path)
     # Klucz wklejony w Ustawieniach leży obok bazy postępu — w data/, poza repozytorium.
@@ -89,12 +156,6 @@ def create_app(
         if not request.url.path.startswith(("/api/", "/vendor/")):
             response.headers.setdefault("Cache-Control", "no-cache")
         return response
-
-    def lesson_or_404(module_slug: str, lesson_slug: str) -> course.Lesson:
-        lesson = course.find_lesson(course.scan_course(course_dir), module_slug, lesson_slug)
-        if lesson is None:
-            raise HTTPException(404, "Nie ma takiej lekcji.")
-        return lesson
 
     def rendered_hints(hints: list[str], revealed: int) -> list[str]:
         return [course.render_markdown(hint) for hint in hints[:revealed]]
@@ -119,6 +180,7 @@ def create_app(
                 {
                     "slug": module.slug,
                     "title": module.title,
+                    "icon": f"/api/modules/{module.slug}/icon.svg" if module.icon else None,
                     "lessons": [
                         {"id": lesson.id, "title": lesson.title, "completed": lesson.id in completed}
                         for lesson in module.lessons
@@ -134,85 +196,349 @@ def create_app(
             "livecoding_available": bool(livecoding and livecoding.lessons),
         }
 
-    @app.get("/api/lessons/{module_slug}/{lesson_slug}")
-    def get_lesson(module_slug: str, lesson_slug: str):
-        lesson = lesson_or_404(module_slug, lesson_slug)
-        hints = course.load_hints(lesson)
-        progress = db.progress(lesson.id)
+    @app.get("/api/modules/{module_slug}/icon.svg")
+    def get_module_icon(module_slug: str):
+        # Ścieżka pliku pochodzi wyłącznie z zeskanowanego kursu, nigdy z adresu żądania.
+        module = next((m for m in course.scan_course(course_dir) if m.slug == module_slug), None)
+        if module is None or module.icon is None:
+            raise HTTPException(404, "Ten moduł nie ma ikony.")
+        return Response(module.icon.read_bytes(), media_type="image/svg+xml", headers=ICON_HEADERS)
+
+    # --- ćwiczenia: lekcje, problemy, zadania od AI ---
+
+    def read_solution(path: Path) -> str | None:
+        return path.read_text(encoding="utf-8") if path.is_file() else None
+
+    def lesson_exercise(module_slug: str, lesson_slug: str) -> Exercise:
         modules = course.scan_course(course_dir)
-        following = course.next_lesson(modules, lesson)
+        lesson = course.find_lesson(modules, module_slug, lesson_slug)
+        if lesson is None:
+            raise HTTPException(404, "Nie ma takiej lekcji.")
         module = course.module_of(modules, lesson)
+        following = course.next_lesson(modules, lesson)
+        return Exercise(
+            key=lesson.id,
+            kind="lesson",
+            title=lesson.title,
+            statement_md=(lesson.path / "lesson.md").read_text(encoding="utf-8"),
+            statement_html=course.render_theory(lesson),
+            starter=course.read_starter(lesson),
+            tests=lesson.path / "test_solution.py",
+            hints=course.load_hints(lesson),
+            solution=read_solution(lesson.path / "solution.py"),
+            section={"title": module.title if module else "", "href": f"course.html#{lesson.module_slug}"},
+            next={"title": following.title, "href": lesson_href(following.id), "label": "Następna lekcja"}
+            if following
+            else None,
+            extra={"id": lesson.id},
+        )
+
+    def problem_exercise(slug: str) -> Exercise:
+        problems = course.scan_problems(problems_dir)
+        problem = course.find_problem(problems, slug)
+        if problem is None:
+            raise HTTPException(404, "Nie ma takiego problemu.")
+        following = course.next_problem(problems, problem)
+        return Exercise(
+            key=problem.key,
+            kind="problem",
+            title=problem.title,
+            statement_md=(problem.path / course.PROBLEM_FILE).read_text(encoding="utf-8"),
+            statement_html=course.render_problem(problem),
+            starter=course.read_starter(problem),
+            tests=problem.path / "test_solution.py",
+            hints=course.load_hints(problem),
+            solution=read_solution(problem.path / "solution.py"),
+            section={"title": "Problemy", "href": "problems.html"},
+            next={"title": following.title, "href": problem_href(following.slug), "label": "Następny problem"}
+            if following
+            else None,
+            extra={"id": problem.slug, "tags": list(problem.tags), **difficulty_info(problem.difficulty)},
+        )
+
+    def ai_exercise(task_id: int) -> Exercise:
+        task = db.get_ai_task(task_id)
+        if task is None:
+            raise HTTPException(404, "Nie ma takiego zadania.")
+        return Exercise(
+            key=task.key,
+            kind="ai",
+            title=task.title,
+            statement_md=f"# {task.title}\n\n{task.statement}",
+            statement_html=course.render_markdown(task.statement),
+            starter=task.starter_code,
+            tests=task.test_code,
+            hints=task.hints,
+            solution=task.solution_code,
+            section={"title": "Zadania od AI", "href": "ai.html"},
+            next={"title": "Nowe zadanie od AI", "href": "ai.html", "label": "Nowe zadanie"},
+            extra={"id": task.id, "topics": task.topics, **difficulty_info(task.difficulty)},
+        )
+
+    def exercise_routes(base: str, resolve: Callable[..., Exercise]) -> None:
+        """Te same trasy dla każdego rodzaju ćwiczenia; `resolve` zamienia adres na ćwiczenie (albo 404)."""
+
+        @app.get(base)
+        def get_exercise(exercise: Exercise = Depends(resolve)):
+            progress = db.progress(exercise.key)
+            return {
+                **exercise.extra,
+                "kind": exercise.kind,
+                "title": exercise.title,
+                "section": exercise.section,
+                "theory_html": exercise.statement_html,
+                "starter_code": exercise.starter,
+                "draft_code": db.get_draft(exercise.key),  # autozapis; None = jeszcze nic nie pisano
+                "completed": progress.completed,
+                "hints_total": len(exercise.hints),
+                # Tylko już odkryte — reszta nie opuszcza serwera.
+                "hints": rendered_hints(exercise.hints, progress.hints_used),
+                "next": exercise.next,
+            }
+
+        @app.put(base + "/draft")
+        def save_draft(body: CodeRequest, exercise: Exercise = Depends(resolve)):
+            db.save_draft(exercise.key, body.code)
+            return {"saved": True}
+
+        @app.post(base + "/hints/{number}")
+        def reveal_hint(number: int, exercise: Exercise = Depends(resolve)):
+            if not 1 <= number <= len(exercise.hints):
+                raise HTTPException(404, "Nie ma takiej podpowiedzi.")
+            if number > db.progress(exercise.key).hints_used + 1:
+                raise HTTPException(409, "Podpowiedzi odkrywa się po kolei.")
+            used = db.reveal_hint(exercise.key, number)  # ponowne żądanie o tę samą nic nie zmienia
+            return {"hints_total": len(exercise.hints), "hints": rendered_hints(exercise.hints, used)}
+
+        @app.get(base + "/solution")
+        def get_solution(exercise: Exercise = Depends(resolve)):
+            if not db.progress(exercise.key).completed:
+                raise HTTPException(403, LOCKED_SOLUTION[exercise.kind])
+            if exercise.solution is None:
+                raise HTTPException(404, "To ćwiczenie nie ma rozwiązania wzorcowego.")
+            return {"code": exercise.solution}
+
+        @app.post(base + "/run")
+        def run(body: CodeRequest, exercise: Exercise = Depends(resolve)):
+            if isinstance(exercise.tests, Path) and not exercise.tests.is_file():
+                raise HTTPException(500, "Brak pliku test_solution.py.")
+            result = run_tests(body.code, exercise.tests)
+            db.record_activity(today())  # streak: liczy się każde uruchomienie testów
+            newly_completed = result.status == "passed" and db.mark_completed(exercise.key)
+            return {
+                **result.to_dict(),
+                "completed": db.progress(exercise.key).completed,
+                "newly_completed": newly_completed,
+            }
+
+        @app.post(base + "/explain")
+        def explain(body: CodeRequest, exercise: Exercise = Depends(resolve)):
+            """„Wyjaśnij mój błąd”: testy uruchamiane od nowa na aktualnym kodzie, potem Claude."""
+            result = run_tests(body.code, exercise.tests)
+            if result.status == "passed":
+                return {"status": "passed", "html": "<p>Wszystkie testy przechodzą — nie ma czego wyjaśniać.</p>"}
+            api_key, _source = keys.active()
+            try:
+                text = explainer(exercise.statement_md, body.code, result, api_key=api_key)
+            except ExplainError as exc:
+                raise HTTPException(503, str(exc)) from exc
+            # Markdown z wyłączonym surowym HTML — odpowiedź modelu nie wstrzyknie kodu na stronę.
+            return {"status": result.status, "html": course.render_markdown(text)}
+
+    exercise_routes("/api/lessons/{module_slug}/{lesson_slug}", lesson_exercise)
+    exercise_routes("/api/problems/{slug}", problem_exercise)
+    exercise_routes("/api/ai/tasks/{task_id}", ai_exercise)
+
+    # --- menu główne: statystyki ---
+
+    def module_done(module: course.Module, completed: set[str]) -> bool:
+        return bool(module.lessons) and all(lesson.id in completed for lesson in module.lessons)
+
+    def first_unfinished(modules: list[course.Module], completed: set[str]) -> dict | None:
+        for module in modules:
+            for lesson in module.lessons:
+                if lesson.id not in completed:
+                    return {
+                        "id": lesson.id,
+                        "title": lesson.title,
+                        "href": lesson_href(lesson.id),
+                        "module_title": module.title,
+                        "icon": f"/api/modules/{module.slug}/icon.svg" if module.icon else None,
+                    }
+        return None
+
+    def recent_completions(
+        modules: list[course.Module], problems: list[course.Problem], tasks: list[AiTask], limit: int = 6
+    ) -> list[dict]:
+        """Ostatnio zaliczone ćwiczenia (pomija te, których już nie ma w kursie)."""
+        known = {lesson.id: ("lesson", lesson.title, lesson_href(lesson.id)) for m in modules for lesson in m.lessons}
+        known |= {p.key: ("problem", p.title, problem_href(p.slug)) for p in problems}
+        known |= {t.key: ("ai", t.title, ai_task_href(t.id)) for t in tasks}
+        recent = []
+        for key, when in db.completions():
+            if key in known:
+                kind, title, href = known[key]
+                recent.append({"kind": kind, "title": title, "href": href, "completed_at": when.isoformat()})
+            if len(recent) == limit:
+                break
+        return recent
+
+    @app.get("/api/dashboard")
+    def get_dashboard():
+        modules = course.scan_course(course_dir)
+        problems = course.scan_problems(problems_dir)
+        tasks = db.list_ai_tasks()
+        completed = db.completed_ids()
+        activity = db.activity_counts()
+        days = set(activity)
+        day = today()
+        lesson_ids = [lesson.id for module in modules for lesson in module.lessons]
+        livecoding = db.livecoding_summary()
         return {
-            "id": lesson.id,
-            "title": lesson.title,
-            "module_title": module.title if module else "",
-            "theory_html": course.render_theory(lesson),
-            "starter_code": course.read_starter(lesson),
-            "draft_code": db.get_draft(lesson.id),  # autozapis; None = jeszcze nic nie pisano
-            "completed": progress.completed,
-            "hints_total": len(hints),
-            # Tylko już odkryte — reszta nie opuszcza serwera.
-            "hints": rendered_hints(hints, progress.hints_used),
-            "next_lesson": {"id": following.id, "title": following.title} if following else None,
+            "today": day.isoformat(),
+            "streak": {
+                "current": compute_streak(days, day),
+                "longest": longest_streak(days),
+                "active_today": day in days,
+            },
+            "activity": {
+                "days": {d.isoformat(): runs for d, runs in sorted(activity.items())},
+                "active_days": len(days),
+                "runs": sum(activity.values()),
+            },
+            "course": {
+                "completed": sum(lesson_id in completed for lesson_id in lesson_ids),
+                "total": len(lesson_ids),
+                "next": first_unfinished(modules, completed),
+                "modules": [
+                    {
+                        "slug": module.slug,
+                        "title": module.title,
+                        "icon": f"/api/modules/{module.slug}/icon.svg" if module.icon else None,
+                        "completed": sum(lesson.id in completed for lesson in module.lessons),
+                        "total": len(module.lessons),
+                    }
+                    for module in modules
+                ],
+            },
+            "problems": {
+                "solved": sum(p.key in completed for p in problems),
+                "total": len(problems),
+                "by_difficulty": [
+                    {
+                        "difficulty": key,
+                        "label": label,
+                        "solved": sum(p.key in completed for p in problems if p.difficulty == key),
+                        "total": sum(p.difficulty == key for p in problems),
+                    }
+                    for key, label in course.DIFFICULTIES.items()
+                ],
+            },
+            "ai": {
+                "generated": len(tasks),
+                "completed": sum(task.key in completed for task in tasks),
+                "known_lessons": sum(lesson_id in completed for lesson_id in lesson_ids),
+            },
+            "livecoding": {
+                "available": bool((m := livecoding_module(modules)) and m.lessons),
+                "attempts": livecoding.attempts,
+                "passed": livecoding.passed,
+                "best_s": livecoding.best_s,
+            },
+            "recent": recent_completions(modules, problems, tasks),
         }
 
-    @app.put("/api/lessons/{module_slug}/{lesson_slug}/draft")
-    def save_draft(module_slug: str, lesson_slug: str, body: CodeRequest):
-        lesson = lesson_or_404(module_slug, lesson_slug)
-        db.save_draft(lesson.id, body.code)
-        return {"saved": True}
+    # --- Problemy: lista z poziomami trudności ---
 
-    @app.post("/api/lessons/{module_slug}/{lesson_slug}/hints/{number}")
-    def reveal_hint(module_slug: str, lesson_slug: str, number: int):
-        lesson = lesson_or_404(module_slug, lesson_slug)
-        hints = course.load_hints(lesson)
-        if not 1 <= number <= len(hints):
-            raise HTTPException(404, "Nie ma takiej podpowiedzi.")
-        if number > db.progress(lesson.id).hints_used + 1:
-            raise HTTPException(409, "Podpowiedzi odkrywa się po kolei.")
-        used = db.reveal_hint(lesson.id, number)  # ponowne żądanie o tę samą nic nie zmienia
-        return {"hints_total": len(hints), "hints": rendered_hints(hints, used)}
+    @app.get("/api/problems")
+    def list_problems():
+        modules = course.scan_course(course_dir)
+        problems = course.scan_problems(problems_dir)
+        completed = db.completed_ids()
+        module_titles = {module.slug: module for module in modules}
 
-    @app.get("/api/lessons/{module_slug}/{lesson_slug}/solution")
-    def get_solution(module_slug: str, lesson_slug: str):
-        lesson = lesson_or_404(module_slug, lesson_slug)
-        if not db.progress(lesson.id).completed:
-            raise HTTPException(403, "Rozwiązanie wzorcowe odblokuje się po zaliczeniu lekcji.")
-        path = lesson.path / "solution.py"
-        if not path.is_file():
-            raise HTTPException(404, "Ta lekcja nie ma rozwiązania wzorcowego.")
-        return {"code": path.read_text(encoding="utf-8")}
+        def requirement(slug: str | None) -> dict | None:
+            module = module_titles.get(slug) if slug else None
+            if module is None:
+                return None
+            return {"slug": module.slug, "title": module.title, "completed": module_done(module, completed)}
 
-    @app.post("/api/lessons/{module_slug}/{lesson_slug}/run")
-    def run(module_slug: str, lesson_slug: str, body: CodeRequest):
-        lesson = lesson_or_404(module_slug, lesson_slug)
-        test_file = lesson.path / "test_solution.py"
-        if not test_file.is_file():
-            raise HTTPException(500, "Lekcja nie ma pliku test_solution.py.")
-        result = run_tests(body.code, test_file)
-        db.record_activity(today())  # streak: liczy się każde uruchomienie testów
-        newly_completed = result.status == "passed" and db.mark_completed(lesson.id)
+        used_tags = {tag for problem in problems for tag in problem.tags}
         return {
-            **result.to_dict(),
-            "completed": db.progress(lesson.id).completed,
-            "newly_completed": newly_completed,
+            "difficulties": [{"id": key, "label": label} for key, label in course.DIFFICULTIES.items()],
+            "tags": [tag for tag in course.PROBLEM_TAGS if tag in used_tags],
+            "problems": [
+                {
+                    "slug": problem.slug,
+                    "number": problem.number,
+                    "title": problem.title,
+                    "href": problem_href(problem.slug),
+                    "tags": list(problem.tags),
+                    "requires": requirement(problem.requires),
+                    "solved": problem.key in completed,
+                    **difficulty_info(problem.difficulty),
+                }
+                for problem in problems
+            ],
         }
 
-    @app.post("/api/lessons/{module_slug}/{lesson_slug}/explain")
-    def explain(module_slug: str, lesson_slug: str, body: CodeRequest):
-        """„Wyjaśnij mój błąd”: testy uruchamiane od nowa na aktualnym kodzie, potem Claude."""
-        lesson = lesson_or_404(module_slug, lesson_slug)
-        result = run_tests(body.code, lesson.path / "test_solution.py")
-        if result.status == "passed":
-            return {"status": "passed", "html": "<p>Wszystkie testy przechodzą — nie ma czego wyjaśniać.</p>"}
-        lesson_markdown = (lesson.path / "lesson.md").read_text(encoding="utf-8")
+    # --- Zadania od AI ---
+
+    @app.get("/api/ai")
+    def ai_overview():
+        modules = course.scan_course(course_dir)
+        completed = db.completed_ids()
+        known, _unknown = generator.known_material(modules, completed)
+        grouped: dict[str, list[str]] = {}
+        for lesson in known:
+            grouped.setdefault(lesson.module, []).append(lesson.title)
+        _key, source = keys.active()
+        return {
+            "levels": [{"id": key, "label": level.label, "summary": level.summary} for key, level in generator.LEVELS.items()],
+            "known": {
+                "lessons": len(known),
+                "modules": [{"title": title, "lessons": titles} for title, titles in grouped.items()],
+            },
+            "key_source": source,
+            "model": current_model(),
+            "tasks": [
+                {
+                    "id": task.id,
+                    "title": task.title,
+                    "href": ai_task_href(task.id),
+                    "topics": task.topics,
+                    "created_at": task.created_at.isoformat(),
+                    "completed": task.key in completed,
+                    **difficulty_info(task.difficulty),
+                }
+                for task in db.list_ai_tasks()
+            ],
+        }
+
+    @app.post("/api/ai/tasks")
+    def create_ai_task(body: GenerateRequest):
+        """Claude układa zadanie z przerobionych lekcji; aplikacja sprawdza je testami, zanim je zapisze."""
+        known, unknown = generator.known_material(course.scan_course(course_dir), db.completed_ids())
+        if not known:
+            raise HTTPException(409, NO_KNOWN_LESSONS)
+        recent = [task.title for task in db.list_ai_tasks(limit=generator.MAX_RECENT)]
         api_key, _source = keys.active()
         try:
-            text = explainer(lesson_markdown, body.code, result, api_key=api_key)
+            draft = task_generator(body.difficulty, known, unknown, recent, api_key=api_key)
         except ExplainError as exc:
             raise HTTPException(503, str(exc)) from exc
-        # Markdown z wyłączonym surowym HTML — odpowiedź modelu nie wstrzyknie kodu na stronę.
-        return {"status": result.status, "html": course.render_markdown(text)}
+        task_id = db.add_ai_task(
+            difficulty=body.difficulty,
+            title=draft.title,
+            statement=draft.statement,
+            starter_code=draft.starter_code,
+            test_code=draft.test_code,
+            solution_code=draft.solution_code,
+            hints=draft.hints,
+            topics=draft.topics,
+            model=current_model(),
+        )
+        return {"id": task_id, "href": ai_task_href(task_id)}
 
     # --- Ustawienia: klucz API (pełny klucz nigdy nie wraca do przeglądarki) ---
 

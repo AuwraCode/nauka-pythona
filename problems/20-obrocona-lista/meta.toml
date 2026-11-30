@@ -1,0 +1,3 @@
+difficulty = "medium"
+tags = ["wyszukiwanie binarne"]
+requires = "struktury-danych"
